@@ -278,6 +278,7 @@ FROM PESSOA p
 GROUP BY p.id_pessoa, p.nome, p.cpf
 ORDER BY total_indicacoes DESC, p.nome;
 
+
 -- ============================================================
 -- CONSULTAS ANALÍTICAS E ESTATÍSTICAS
 -- ============================================================

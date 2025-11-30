@@ -221,6 +221,7 @@ WHERE p.id_pessoa IS NULL
 
 UNION ALL
 
+
 SELECT
     'MANDATO sem CARGO' AS tipo_erro,
     COUNT(*) AS quantidade

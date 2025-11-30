@@ -1,70 +1,238 @@
 -- ============================================
--- SCRIPT 4: DML - UPDATE e DELETE
--- Comandos de atualização e exclusão com condições
+-- SCRIPT UPDATE E DELETE - MANIPULACAO DE DADOS
+-- Sistema de Gestao e Controle de Pleitos Regulatorios
 -- ============================================
 
--- UPDATE 1: Atualizar situação de pleito após homologação
+-- ============================================
+-- COMANDOS UPDATE
+-- ============================================
+
+-- UPDATE 1: Atualizar situacao de um pleito para 'Deferido' apos homologacao
 UPDATE PLEITO
-SET situacao_pleito = 'Deferido'
-WHERE codigo_pleito = 'EL25001'
+SET situacao_pleito = 'Deferido',
+    data_protocolo_orgao_regulador = '2025-07-01'
+WHERE codigo_pleito = 'EL250007'
   AND situacao_pleito = 'Em Andamento';
 
--- UPDATE 2: Registrar data efetiva de fim de mandato (renúncia/destituição)
+-- Verificar atualizacao
+SELECT codigo_pleito, situacao_pleito, data_protocolo_orgao_regulador
+FROM PLEITO
+WHERE codigo_pleito = 'EL250007';
+
+
+-- UPDATE 2: Atualizar data de fim efetivo de mandato para membros que encerraram
 UPDATE MANDATO
-SET data_fim_mandato_efetiva = '2025-03-31'
-WHERE id_mandato = 8
+SET data_fim_mandato_efetiva = '2025-06-30'
+WHERE id_pessoa IN (
+    SELECT p.id_pessoa
+    FROM PESSOA p
+    WHERE p.nome IN ('Lucas Costa', 'Mariana Oliveira')
+)
   AND data_fim_mandato_efetiva IS NULL;
 
--- UPDATE 3: Atualizar cargo de vago para ativo após nomeação
+-- Verificar atualizacao
+SELECT p.nome, m.data_fim_mandato_prevista, m.data_fim_mandato_efetiva
+FROM MANDATO m
+         INNER JOIN PESSOA p ON m.id_pessoa = p.id_pessoa
+WHERE p.nome IN ('Lucas Costa', 'Mariana Oliveira');
+
+
+-- UPDATE 3: Atualizar situacao de cargo de 'Vago' para 'Ativo' apos preenchimento
 UPDATE CARGO_ESTATUTARIO
-SET situacao_cargo = 'Ativo'
-WHERE id_cargo = 7
+SET situacao_cargo = 'Ativo',
+    origem_representacao = 'Controlador'
+WHERE nome_cargo = 'Diretor Executivo de Varejo'
+  AND id_orgao IN (
+    SELECT o.id_orgao
+    FROM ORGAO_ESTATUTARIO o
+             INNER JOIN EMPRESA e ON o.id_empresa = e.id_empresa
+    WHERE e.nome_empresa = 'Cerrado'
+      AND o.nome_orgao = 'Diretoria Executiva'
+)
   AND situacao_cargo = 'Vago';
 
--- UPDATE 4: Corrigir informações de contato de uma pessoa
-UPDATE PESSOA
-SET telefone = '61988887777',
-    email = 'ana.rodrigues.novo@bancocerrado.com.br'
-WHERE cpf = '45678901234';
+-- Verificar atualizacao
+SELECT c.nome_cargo, c.situacao_cargo, c.origem_representacao, e.nome_empresa
+FROM CARGO_ESTATUTARIO c
+         INNER JOIN ORGAO_ESTATUTARIO o ON c.id_orgao = o.id_orgao
+         INNER JOIN EMPRESA e ON o.id_empresa = e.id_empresa
+WHERE c.nome_cargo = 'Diretor Executivo de Varejo'
+  AND e.nome_empresa = 'Cerrado';
 
--- UPDATE 5: Incrementar contador de mandatos após recondução
+
+-- UPDATE 4: Atualizar informacoes de contato de uma pessoa
+UPDATE PESSOA
+SET telefone = '61-99999-8888',
+    email = 'lucas.lima@cerrado.com.br'
+WHERE cpf = '67386930000';
+
+-- Verificar atualizacao
+SELECT nome, cpf, telefone, email
+FROM PESSOA
+WHERE cpf = '67386930000';
+
+
+-- UPDATE 5: Incrementar quantidade de mandatos para reconducao
 UPDATE MANDATO
 SET quantidade_mandatos = quantidade_mandatos + 1,
-    data_fim_mandato_prevista = data_fim_mandato_prevista + INTERVAL '3 years'
-WHERE id_pessoa = 5
-  AND id_cargo = 5
-  AND data_fim_mandato_efetiva IS NULL;
+    data_eleicao_nomeacao = '2025-11-15',
+    data_posse = '2026-01-10'
+WHERE id_pessoa = (SELECT id_pessoa FROM PESSOA WHERE cpf = '53691100000')
+  AND id_cargo IN (
+    SELECT id_cargo
+    FROM CARGO_ESTATUTARIO
+    WHERE nome_cargo = 'Presidente'
+);
 
--- DELETE 1: Remover evento de pleito duplicado ou registrado incorretamente
+-- Verificar atualizacao
+SELECT p.nome, m.quantidade_mandatos, m.data_eleicao_nomeacao, m.data_posse
+FROM MANDATO m
+         INNER JOIN PESSOA p ON m.id_pessoa = p.id_pessoa
+WHERE p.cpf = '53691100000';
+
+
+-- ============================================
+-- COMANDOS DELETE
+-- ============================================
+
+-- DELETE 1: Remover eventos de pleito de um pleito cancelado
+-- (Primeiro remove os eventos, depois o pleito devido a integridade referencial)
 DELETE FROM EVENTO_PLEITO
-WHERE id_evento = 16
-  AND tipo_evento = 'Protocolo'
-  AND data_evento > CURRENT_DATE;
+WHERE id_pleito IN (
+    SELECT id_pleito
+    FROM PLEITO
+    WHERE codigo_pleito = 'EL250010'
+      AND situacao_pleito = 'Deferido'
+);
 
--- DELETE 2: Remover indicação de pleito cancelado antes da conclusão
+-- Verificar remocao
+SELECT COUNT(*) AS eventos_restantes
+FROM EVENTO_PLEITO
+WHERE id_pleito IN (
+    SELECT id_pleito FROM PLEITO WHERE codigo_pleito = 'EL250010'
+);
+
+
+-- DELETE 2: Remover indicacoes de pessoas em pleitos arquivados
 DELETE FROM INDICACAO_PLEITO_PESSOA
-WHERE id_pleito = 7
-  AND id_pessoa = 11
-  AND papel_no_pleito = 'Indicado';
+WHERE id_pleito IN (
+    SELECT id_pleito
+    FROM PLEITO
+    WHERE situacao_pleito = 'Arquivado'
+      AND data_protocolo_orgao_regulador < '2023-01-01'
+);
 
--- DELETE 3: Excluir pessoa que foi cadastrada por engano (sem mandatos ou pleitos)
-DELETE FROM PESSOA
-WHERE cpf = '99999999999'
-  AND id_pessoa NOT IN (SELECT id_pessoa FROM MANDATO)
-  AND id_pessoa NOT IN (SELECT id_pessoa FROM INDICACAO_PLEITO_PESSOA);
+-- Verificar remocao
+SELECT COUNT(*) AS indicacoes_restantes
+FROM INDICACAO_PLEITO_PESSOA ipp
+         INNER JOIN PLEITO pl ON ipp.id_pleito = pl.id_pleito
+WHERE pl.situacao_pleito = 'Arquivado'
+  AND pl.data_protocolo_orgao_regulador < '2023-01-01';
 
--- DELETE 4: Remover pleito arquivado há mais de 5 anos (limpeza de dados históricos)
-DELETE FROM PLEITO
-WHERE situacao_pleito = 'Arquivado'
-  AND data_protocolo_orgao_regulador < CURRENT_DATE - INTERVAL '5 years';
 
--- DELETE 5: Excluir cargo extinto que não possui mandatos associados
+-- DELETE 3: Remover mandatos antigos sem data de posse registrada
+DELETE FROM MANDATO
+WHERE data_posse IS NULL
+  AND data_eleicao_nomeacao < '2020-01-01';
+
+-- Verificar remocao
+SELECT COUNT(*) AS mandatos_sem_posse
+FROM MANDATO
+WHERE data_posse IS NULL
+  AND data_eleicao_nomeacao < '2020-01-01';
+
+
+-- DELETE 4: Remover cargos extintos de orgaos desativados
 DELETE FROM CARGO_ESTATUTARIO
 WHERE situacao_cargo = 'Extinto'
-  AND id_cargo NOT IN (SELECT id_cargo FROM MANDATO);
+  AND id_orgao IN (
+    SELECT id_orgao
+    FROM ORGAO_ESTATUTARIO
+    WHERE observacoes LIKE '%desativado%'
+);
 
--- DELETE 6: Remover empresa do grupo que foi vendida/encerrada (CASCADE remove dependências)
-DELETE FROM EMPRESA
-WHERE id_empresa = 5
-  AND tipo_empresa = 'Consórcio'
-  AND nome_empresa = 'Cerrado Consórcio';
+-- Verificar remocao
+SELECT COUNT(*) AS cargos_extintos_restantes
+FROM CARGO_ESTATUTARIO
+WHERE situacao_cargo = 'Extinto';
+
+
+-- DELETE 5: Remover pessoas duplicadas (mantendo apenas o primeiro registro)
+-- Este comando remove duplicatas baseadas no CPF
+DELETE FROM PESSOA
+WHERE id_pessoa NOT IN (
+    SELECT MIN(id_pessoa)
+    FROM PESSOA
+    GROUP BY cpf
+)
+  AND cpf IN (
+    SELECT cpf
+    FROM PESSOA
+    GROUP BY cpf
+    HAVING COUNT(*) > 1
+);
+
+-- Verificar remocao de duplicatas
+SELECT cpf, COUNT(*) as quantidade
+FROM PESSOA
+GROUP BY cpf
+HAVING COUNT(*) > 1;
+
+
+-- ============================================
+-- COMANDOS ADICIONAIS DE MANUTENCAO
+-- ============================================
+
+-- UPDATE 6: Corrigir controle GEPER para orgaos especificos
+UPDATE MANDATO
+SET controle_geper = 'NAO'
+WHERE id_cargo IN (
+    SELECT c.id_cargo
+    FROM CARGO_ESTATUTARIO c
+             INNER JOIN ORGAO_ESTATUTARIO o ON c.id_orgao = o.id_orgao
+    WHERE o.nome_orgao LIKE 'Comite%'
+);
+
+
+-- DELETE 6: Limpar eventos sem descricao de pleitos antigos
+DELETE FROM EVENTO_PLEITO
+WHERE descricao_evento IS NULL
+  AND data_evento < '2023-01-01';
+
+
+-- UPDATE 7: Atualizar tipo de empresa para padronizacao
+UPDATE EMPRESA
+SET tipo_empresa = 'Instituicao Financeira'
+WHERE tipo_empresa IN ('Banco', 'Financeira', 'DTVM')
+  AND nome_empresa LIKE 'Cerrado%';
+
+
+-- ============================================
+-- VERIFICACOES FINAIS
+-- ============================================
+
+-- Verificar integridade referencial
+SELECT
+    'MANDATO sem PESSOA' AS tipo_erro,
+    COUNT(*) AS quantidade
+FROM MANDATO m
+         LEFT JOIN PESSOA p ON m.id_pessoa = p.id_pessoa
+WHERE p.id_pessoa IS NULL
+
+UNION ALL
+
+SELECT
+    'MANDATO sem CARGO' AS tipo_erro,
+    COUNT(*) AS quantidade
+FROM MANDATO m
+         LEFT JOIN CARGO_ESTATUTARIO c ON m.id_cargo = c.id_cargo
+WHERE c.id_cargo IS NULL
+
+UNION ALL
+
+SELECT
+    'PLEITO sem EMPRESA' AS tipo_erro,
+    COUNT(*) AS quantidade
+FROM PLEITO pl
+         LEFT JOIN EMPRESA e ON pl.id_empresa = e.id_empresa
+WHERE e.id_empresa IS NULL;

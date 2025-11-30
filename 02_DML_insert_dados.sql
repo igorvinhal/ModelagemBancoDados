@@ -3,7 +3,6 @@
 -- Sistema de Gestao e Controle de Pleitos Regulatorios
 -- ============================================
 
-
 -- Inserir EMPRESAS
 INSERT INTO EMPRESA (nome_empresa, tipo_empresa) VALUES
                                                      ('Cerrado', 'Banco'),

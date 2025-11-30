@@ -4,7 +4,6 @@
 
 Este repositório contém os scripts SQL do projeto **Sistema de Gestão e Controle de Pleitos Regulatórios e Quadro de Membros Estatutários do Banco Cerrado**.
 
-
 O banco de dados foi modelado em atividades anteriores (modelo lógico) e, nesta etapa, o foco é:
 
 - **povoar** o banco com dados coerentes com o mini‑mundo;

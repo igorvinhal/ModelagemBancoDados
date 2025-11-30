@@ -62,7 +62,6 @@ CREATE TABLE MANDATO (
                          FOREIGN KEY (id_cargo) REFERENCES CARGO_ESTATUTARIO(id_cargo)
 );
 
-
 -- Tabela PLEITO
 CREATE TABLE PLEITO (
                         id_pleito SERIAL PRIMARY KEY,
